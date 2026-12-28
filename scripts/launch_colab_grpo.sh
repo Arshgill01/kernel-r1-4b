@@ -289,10 +289,21 @@ from pathlib import Path
 out_path = Path(sys.argv[1])
 runner_args = sys.argv[2:]
 script = f"""import subprocess, sys
-cmd = [sys.executable, "/content/kernel-r1-4b/scripts/colab_train_runner.py", *{json.dumps(runner_args)}]
+cmd = [sys.executable, "-u", "/content/kernel-r1-4b/scripts/colab_train_runner.py", *{json.dumps(runner_args)}]
 print("[vm-bootstrap] Executing:", " ".join(cmd), flush=True)
-proc = subprocess.run(cmd, cwd="/content/kernel-r1-4b")
-sys.exit(proc.returncode)
+proc = subprocess.Popen(
+    cmd,
+    cwd="/content/kernel-r1-4b",
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    text=True,
+    bufsize=1,
+)
+assert proc.stdout is not None
+for line in proc.stdout:
+    print(line, end="", flush=True)
+rc = proc.wait()
+sys.exit(rc)
 """
 out_path.write_text(script, encoding="utf-8")
 PYEOF

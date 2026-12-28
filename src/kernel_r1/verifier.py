@@ -755,7 +755,19 @@ def _as_tensor_tuple(obj: Any) -> Optional[tuple[Any, ...]]:
 def _is_compile_exception(exc: BaseException) -> bool:
     cls_name = type(exc).__name__.lower()
     msg = str(exc).lower()
-    if isinstance(exc, (SyntaxError, NameError, ImportError)):
+    if isinstance(
+        exc,
+        (
+            SyntaxError,
+            NameError,
+            ImportError,
+            TypeError,
+            AttributeError,
+            UnboundLocalError,
+            KeyError,
+            IndexError,
+        ),
+    ):
         return True
     compile_markers = (
         "compilationerror",
@@ -767,6 +779,7 @@ def _is_compile_exception(exc: BaseException) -> bool:
         "ninja",
         "triton",
         "constexpr",
+        "cannot call @triton.jit",
     )
     return any(m in cls_name or m in msg for m in compile_markers)
 

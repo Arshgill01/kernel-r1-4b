@@ -16,7 +16,7 @@ _DEFAULT_HW_PROFILES: dict[str, dict[str, Any]] = {
     "H100": {
         "min_vram_gib": 75.0,
         "default_vram_gib": 80.0,
-        "base_model": "Qwen/Qwen3-4B",
+        "base_model": "Qwen/Qwen3-4B-Instruct-2507",
         "load_in_4bit": False,
         "group_size": 8,
         "max_new_tokens": 1536,
@@ -28,7 +28,7 @@ _DEFAULT_HW_PROFILES: dict[str, dict[str, Any]] = {
     "G4": {
         "min_vram_gib": 85.0,
         "default_vram_gib": 96.0,
-        "base_model": "Qwen/Qwen3-4B",
+        "base_model": "Qwen/Qwen3-4B-Instruct-2507",
         "load_in_4bit": False,
         "group_size": 8,
         "max_new_tokens": 1536,
@@ -40,7 +40,7 @@ _DEFAULT_HW_PROFILES: dict[str, dict[str, Any]] = {
     "A100": {
         "min_vram_gib": 36.0,
         "default_vram_gib": 40.0,
-        "base_model": "Qwen/Qwen3-4B",
+        "base_model": "Qwen/Qwen3-4B-Instruct-2507",
         "load_in_4bit": False,
         "group_size": 4,
         "max_new_tokens": 1024,
@@ -52,7 +52,7 @@ _DEFAULT_HW_PROFILES: dict[str, dict[str, Any]] = {
     "L4": {
         "min_vram_gib": 20.0,
         "default_vram_gib": 24.0,
-        "base_model": "Qwen/Qwen3-4B",
+        "base_model": "Qwen/Qwen3-4B-Instruct-2507",
         "load_in_4bit": True,
         "group_size": 4,
         "max_new_tokens": 896,

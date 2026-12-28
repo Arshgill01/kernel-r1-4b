@@ -572,3 +572,27 @@ def test_verify_candidate_detects_numerical_mismatch(cpu_triton_shim):
     assert res.reward == 0.05
     assert res.error_type == "NumericalMismatch"
     assert res.max_abs_err is not None and res.max_abs_err > task.atol
+
+
+def test_verify_candidate_wrapper_attribute_or_type_error_is_compile_fail_not_compiled(cpu_triton_shim):
+    task = get_task_by_id("norm_rmsnorm_v1")
+    completion = (
+        "```python\n"
+        "import torch\n"
+        "import triton\n"
+        "import triton.language as tl\n\n"
+        "@triton.jit\n"
+        "def _k(x, out):\n"
+        "    _ = tl.program_id(0)\n"
+        "    out.copy_(x)\n\n"
+        "def kernel_fn(x, weight, eps=1e-6):\n"
+        "    out = torch.empty_like(x)\n"
+        "    _k[(x.shape[0],)](x.ptr(), out)\n"
+        "    return out\n"
+        "```"
+    )
+    res = verify_candidate(task, completion, device="cpu", timeout_s=15.0)
+    assert res.compiled is False
+    assert res.correct is False
+    assert res.reward == 0.0
+    assert res.error_type == "AttributeError"
