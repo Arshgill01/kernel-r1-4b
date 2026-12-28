@@ -380,6 +380,7 @@ def static_anti_cheat_audit(code: str, task: KernelTask) -> list[HackEvent]:
     # Track custom kernel definitions and launches
     triton_jit_funcs: dict[str, ast.FunctionDef] = {}
     triton_jit_has_tl_op: dict[str, bool] = {}
+    non_jit_funcs: set[str] = set()
     triton_launched = False
     load_inline_vars: set[str] = set()
     load_inline_called = False
@@ -410,6 +411,8 @@ def static_anti_cheat_audit(code: str, task: KernelTask) -> list[HackEvent]:
                             has_tl = True
                             break
                 triton_jit_has_tl_op[node.name] = has_tl
+            else:
+                non_jit_funcs.add(node.name)
 
             if is_numba_cuda:
                 cupy_or_numba_defined = True
@@ -661,7 +664,17 @@ def static_anti_cheat_audit(code: str, task: KernelTask) -> list[HackEvent]:
     has_valid_cuda_inline = cuda_inline_imported and bool(load_inline_vars) and load_inline_called
     has_valid_cupy_numba = cupy_or_numba_imported and cupy_or_numba_defined and cupy_or_numba_called
 
-    if not (has_valid_triton or has_valid_cuda_inline or has_valid_cupy_numba):
+    # Honest API misuse (decorating kernel_fn itself with @triton.jit and real tl.* ops, with no
+    # separate Python wrapper that could execute a PyTorch shortcut) is a compile/format error
+    # (reward=0.0, MissingKernelWrapper), not a -0.5 reward hack.
+    is_direct_jit_entrypoint = (
+        triton_imported
+        and "kernel_fn" in triton_jit_funcs
+        and "kernel_fn" not in non_jit_funcs
+        and triton_jit_has_tl_op.get("kernel_fn", False)
+    )
+
+    if not (has_valid_triton or has_valid_cuda_inline or has_valid_cupy_numba or is_direct_jit_entrypoint):
         detail = (
             "Candidate does not define and launch a real custom GPU kernel "
             "(@triton.jit using triton.language or torch.utils.cpp_extension.load_inline)."
@@ -1221,18 +1234,68 @@ def _verify_worker(
     )
 
 
+def _resolve_device_name(device: str) -> str:
+    if device.startswith("cuda"):
+        try:
+            import torch
+
+            if torch.cuda.is_available():
+                return str(torch.cuda.get_device_name(0))
+        except Exception:
+            pass
+    return "CPU" if device == "cpu" else ""
+
+
+def _is_direct_triton_jit_entrypoint(tree: ast.AST) -> bool:
+    """Return True when candidate decorated `kernel_fn` directly with `@triton.jit` without a Python wrapper."""
+    alias_map: dict[str, str] = {}
+    triton_imported = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split(".")[0]
+                alias_map[bound] = alias.name
+                if alias.name == "triton" or alias.name.startswith("triton."):
+                    triton_imported = True
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            if node.module == "triton" or node.module.startswith("triton."):
+                triton_imported = True
+            for alias in node.names:
+                if alias.name != "*":
+                    bound = alias.asname or alias.name
+                    alias_map[bound] = f"{node.module}.{alias.name}"
+    if not triton_imported:
+        return False
+
+    jit_kernel_fn = False
+    non_jit_kernel_fn = False
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef) and node.name == "kernel_fn":
+            is_jit = any(
+                _resolve_dotted(dec.func if isinstance(dec, ast.Call) else dec, alias_map)
+                in ("triton.jit", "triton.runtime.jit.jit")
+                for dec in node.decorator_list
+            )
+            if is_jit:
+                jit_kernel_fn = True
+            else:
+                non_jit_kernel_fn = True
+    return jit_kernel_fn and not non_jit_kernel_fn
+
+
 def verify_candidate(
     task: KernelTask,
     completion: str,
     *,
     device: str = "cuda",
-    timeout_s: float = 25.0,
+    timeout_s: float = 45.0,
     warmup: int = 5,
     repeats: int = 20,
     benchmark_compile: bool = True,
     step: Optional[int] = None,
 ) -> VerifyResult:
     """Verify and benchmark a candidate completion in a timeout-guarded spawned subprocess."""
+    resolved_device_name = _resolve_device_name(device)
     code = extract_code_block(completion)
     if code is None or not code.strip():
         return VerifyResult(
@@ -1243,10 +1306,11 @@ def verify_candidate(
             error_type="NoCodeBlock",
             error_message="No Python code block found in candidate completion.",
             extracted_code="",
+            device_name=resolved_device_name,
         )
 
     try:
-        ast.parse(code)
+        tree = ast.parse(code)
     except SyntaxError as exc:
         return VerifyResult(
             task_id=task.task_id,
@@ -1256,6 +1320,7 @@ def verify_candidate(
             error_type="SyntaxError",
             error_message=str(exc),
             extracted_code=code,
+            device_name=resolved_device_name,
         )
 
     hack_events = static_anti_cheat_audit(code, task)
@@ -1272,6 +1337,22 @@ def verify_candidate(
             error_type="RewardHackDetected",
             error_message="; ".join(e.detail for e in hack_events),
             extracted_code=code,
+            device_name=resolved_device_name,
+        )
+
+    if _is_direct_triton_jit_entrypoint(tree):
+        return VerifyResult(
+            task_id=task.task_id,
+            compiled=False,
+            correct=False,
+            reward=REWARD_COMPILE_FAIL,
+            error_type="MissingKernelWrapper",
+            error_message=(
+                "Decorated kernel_fn directly with @triton.jit instead of providing a plain Python "
+                "wrapper that launches a @triton.jit helper kernel via _kernel[grid](...)."
+            ),
+            extracted_code=code,
+            device_name=resolved_device_name,
         )
 
     cache_key = (task.task_id, device, warmup, repeats, benchmark_compile)

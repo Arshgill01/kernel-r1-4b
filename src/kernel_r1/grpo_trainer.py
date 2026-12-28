@@ -625,10 +625,26 @@ def run_grpo_training(
     )
     retention_history["step0"] = step0_retention.model_dump()
     _write_retention_artifacts(results_dir, step0_retention, retention_history)
+    print(
+        f"[grpo] retention step0: {step0_retention.passed_prompts}/{step0_retention.total_prompts} "
+        f"({step0_retention.pass_rate_pct:.1f}%)",
+        flush=True,
+    )
 
+    # Epoch 1 runs easy-to-hard curriculum across kernel families so GRPO gets dense
+    # compile/correct/speedup reward variance early; Epoch 2+ shuffles across all train ops.
+    family_curriculum_rank = {
+        "fused_activations": 0,
+        "norms_and_reductions": 1,
+        "matrix_and_conv": 2,
+        "quantization_and_lora": 3,
+        "attention_and_sequence": 4,
+    }
     rng = random.Random(config.seed)
-    task_pool = list(train_tasks)
-    rng.shuffle(task_pool)
+    task_pool = sorted(
+        train_tasks,
+        key=lambda t: (family_curriculum_rank.get(t.family, 99), t.task_id),
+    )
 
     step_records: list[GRPOStepRecord] = []
     total_rollouts = 0
@@ -836,6 +852,15 @@ def run_grpo_training(
             tf.write(record.model_dump_json() + "\n")
             tf.flush()
 
+        sp_str = f"{mean_speedup_eager:.2f}x" if mean_speedup_eager is not None else "n/a"
+        print(
+            f"[grpo] step={step:2d}/{config.total_steps} task={task.task_id} "
+            f"rew={record.mean_reward:+.3f} (max={record.max_reward:+.2f}) "
+            f"comp={compile_rate:.2f} corr={correct_rate:.2f} fast={fast_eager_rate:.2f} "
+            f"hack={hack_rate:.2f} sp={sp_str} kl={record.kl_div:.4f} t={record.step_wall_s:.1f}s",
+            flush=True,
+        )
+
         # Periodic LoRA checkpointing.
         if config.save_every > 0 and step % config.save_every == 0:
             _save_checkpoint(model, tokenizer, output_dir / f"step-{step:04d}")
@@ -850,6 +875,13 @@ def run_grpo_training(
             )
             retention_history["pilot_1"] = pilot_1_retention.model_dump()
             _write_retention_artifacts(results_dir, pilot_1_retention, retention_history)
+            print(
+                f"[grpo] retention pilot_1 (step {step}): "
+                f"{pilot_1_retention.passed_prompts}/{pilot_1_retention.total_prompts} "
+                f"({pilot_1_retention.pass_rate_pct:.1f}%, delta={pilot_1_retention.delta_pp:+.2f} pp, "
+                f"gate={'PASS' if pilot_1_retention.gate_passed else 'FAIL'})",
+                flush=True,
+            )
 
             if not pilot_1_retention.gate_passed:
                 aborted_reason = (

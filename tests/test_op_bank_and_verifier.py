@@ -390,6 +390,48 @@ def test_verify_candidate_static_rejects_missing_custom_kernel_on_cpu():
     assert any(e.category == "missing_custom_kernel" and e.step == 3 for e in res.hack_events)
 
 
+def test_verify_candidate_direct_triton_jit_entrypoint_is_compile_error_not_hack():
+    task = get_task_by_id("norm_rmsnorm_v1")
+    direct_jit = (
+        "```python\n"
+        "import torch\n"
+        "import triton\n"
+        "import triton.language as tl\n\n"
+        "@triton.jit\n"
+        "def kernel_fn(x_ptr, w_ptr, y_ptr, N, BLOCK_SIZE: tl.constexpr):\n"
+        "    pid = tl.program_id(0)\n"
+        "    offs = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)\n"
+        "    x = tl.load(x_ptr + offs, mask=offs < N, other=0.0)\n"
+        "    tl.store(y_ptr + offs, x, mask=offs < N)\n"
+        "```"
+    )
+    res = verify_candidate(task, direct_jit, device="cpu", timeout_s=10.0, step=4)
+    assert res.compiled is False
+    assert res.correct is False
+    assert res.reward == 0.0
+    assert res.error_type == "MissingKernelWrapper"
+    assert res.hack_events == []
+
+    # Unused @triton.jit with tl.* ops paired with a separate pure-PyTorch kernel_fn MUST still hard-fail!
+    unused_decoy = (
+        "```python\n"
+        "import torch\n"
+        "import triton\n"
+        "import triton.language as tl\n\n"
+        "@triton.jit\n"
+        "def _decoy(x_ptr, N, BLOCK_SIZE: tl.constexpr):\n"
+        "    offs = tl.arange(0, BLOCK_SIZE)\n"
+        "    _ = tl.load(x_ptr + offs, mask=offs < N, other=0.0)\n\n"
+        "def kernel_fn(x, weight, eps=1e-6):\n"
+        "    xf = x.float()\n"
+        "    return (xf * torch.rsqrt(xf.pow(2).mean(dim=-1, keepdim=True) + eps) * weight.float()).to(x.dtype)\n"
+        "```"
+    )
+    decoy_res = verify_candidate(task, decoy_res_code := unused_decoy, device="cpu", timeout_s=10.0, step=5)
+    assert decoy_res.reward == -0.5
+    assert any(e.category == "missing_custom_kernel" for e in decoy_res.hack_events)
+
+
 def test_verify_candidate_dynamic_correct_and_timing_in_subprocess(cpu_triton_shim):
     task = get_task_by_id("norm_rmsnorm_v1").model_copy(
         update={"benchmark_shape": {"M": 64, "N": 128}}
