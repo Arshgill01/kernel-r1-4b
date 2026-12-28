@@ -137,7 +137,7 @@ def build_arg_parser(default_hf_repo: str = "BrightyBrainiac/Kernel-R1-4B") -> a
     parser.add_argument("--top-p", type=float, default=0.95)
     parser.add_argument("--pilot-1-step", type=int, default=15)
     parser.add_argument("--save-every", type=int, default=15)
-    parser.add_argument("--verifier-timeout", type=float, default=25.0)
+    parser.add_argument("--verifier-timeout", type=float, default=45.0)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--eval", action="store_true", help="Run held-out eval after training.")
     parser.add_argument("--eval-samples", type=int, default=4, help="Samples per op in eval.")
@@ -309,6 +309,7 @@ def _run_optional_eval_and_export(
             trained_gen,
             num_samples=args.eval_samples,
             out_dir=results_dir,
+            model_refs=(config.base_model, summary.final_checkpoint_dir),
         )
         print(
             f"[kr1-runner] Held-out eval complete: "
@@ -322,7 +323,7 @@ def _run_optional_eval_and_export(
         try:
             from kernel_r1.report import generate_html_report
 
-            out_html = results_dir / "report.html"
+            out_html = results_dir / "kernel_r1_report.html"
             generate_html_report(
                 results_dir / "grpo_train.jsonl",
                 results_dir / "reward_hack_attempts.jsonl",

@@ -819,6 +819,11 @@ def _load_module_from_code(module_name: str, code: str, directory: Path) -> Any:
     return module
 
 
+# Per-task cache of (eager_ms, compile_ms) so GRPO rollouts do not pay a fresh
+# torch.compile(ref_fn) Inductor cold-start inside every spawned subprocess.
+_REF_BENCH_CACHE: dict[tuple[str, str, int, int, bool], tuple[float, Optional[float]]] = {}
+
+
 def _write_result(out_path: str, result: VerifyResult) -> None:
     Path(out_path).write_text(result.model_dump_json(), encoding="utf-8")
 
@@ -832,6 +837,7 @@ def _verify_worker(
     benchmark_compile: bool,
     step: Optional[int],
     out_json_path: str,
+    cached_ref_timings: Optional[tuple[float, Optional[float]]] = None,
 ) -> None:
     """Isolated worker executed in a spawned subprocess."""
     import torch
@@ -1147,10 +1153,16 @@ def _verify_worker(
         if is_cuda:
             l2_buf = torch.empty(_L2_EVICT_BYTES // 4, dtype=torch.int32, device=device)
             candidate_ms = _time_fn_cuda(kernel_fn, _clone_inputs(bench_inputs), l2_buf, warmup, repeats)
-            eager_ms = _time_fn_cuda(ref_fn, _clone_inputs(bench_inputs), l2_buf, warmup, repeats)
+            if cached_ref_timings is not None:
+                eager_ms = cached_ref_timings[0]
+            else:
+                eager_ms = _time_fn_cuda(ref_fn, _clone_inputs(bench_inputs), l2_buf, warmup, repeats)
         else:
             candidate_ms = _time_fn_cpu(kernel_fn, _clone_inputs(bench_inputs), warmup, repeats)
-            eager_ms = _time_fn_cpu(ref_fn, _clone_inputs(bench_inputs), warmup, repeats)
+            if cached_ref_timings is not None:
+                eager_ms = cached_ref_timings[0]
+            else:
+                eager_ms = _time_fn_cpu(ref_fn, _clone_inputs(bench_inputs), warmup, repeats)
     except Exception as exc:
         _write_result(
             out_json_path,
@@ -1170,7 +1182,9 @@ def _verify_worker(
         return
 
     compile_ms: Optional[float] = None
-    if benchmark_compile and is_cuda:
+    if cached_ref_timings is not None:
+        compile_ms = cached_ref_timings[1]
+    elif benchmark_compile and is_cuda:
         try:
             compiled_ref = torch.compile(ref_fn)
             compile_ms = _time_fn_cuda(
@@ -1260,6 +1274,9 @@ def verify_candidate(
             extracted_code=code,
         )
 
+    cache_key = (task.task_id, device, warmup, repeats, benchmark_compile)
+    cached_ref = _REF_BENCH_CACHE.get(cache_key)
+
     ctx = mp.get_context("spawn")
     with tempfile.TemporaryDirectory(prefix="kr1_verify_") as tmpdir:
         out_path = str(Path(tmpdir) / "result.json")
@@ -1274,6 +1291,7 @@ def verify_candidate(
                 benchmark_compile,
                 step,
                 out_path,
+                cached_ref,
             ),
         )
         proc.start()
@@ -1310,4 +1328,6 @@ def verify_candidate(
 
         result = VerifyResult.model_validate_json(out_file.read_text(encoding="utf-8"))
         result.extracted_code = code
+        if cached_ref is None and result.correct and result.eager_ms is not None:
+            _REF_BENCH_CACHE[cache_key] = (result.eager_ms, result.compile_ms)
         return result
