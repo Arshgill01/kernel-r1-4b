@@ -1,0 +1,58 @@
+{
+  "project": "kernel-r1-4b",
+  "version": "1.0",
+  "objective": "Train Qwen3-4B (LoRA r=32) via live Colab GPU-execution GRPO to synthesize verifiably correct, faster-than-PyTorch Triton/CUDA kernels under strict anti-reward-hacking verification and IFEval retention gating.",
+  "default_base_model": "Qwen/Qwen3-4B",
+  "fallback_base_model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+  "hf_target_repo": "BrightyBrainiac/Kernel-R1-4B",
+  "op_bank": {
+    "total_ops": 36,
+    "train_ops": 24,
+    "eval_ops": 12,
+    "families": [
+      "fused_activations",
+      "norms_and_reductions",
+      "attention_and_sequence",
+      "quantization_and_lora",
+      "matrix_and_conv"
+    ],
+    "require_adversarial_non_pow2_shapes": true
+  },
+  "reward_shaping": {
+    "parse_or_compile_fail": 0.0,
+    "runtime_or_wrong_output": 0.05,
+    "correct_base_reward": 0.25,
+    "eager_speedup_weight": 1.0,
+    "eager_speedup_log2_cap": 2.0,
+    "compile_speedup_weight": 0.25,
+    "compile_speedup_log2_cap": 1.5,
+    "reward_hack_penalty": -0.5,
+    "formula": "if hack_events: -0.5; elif not compiled: 0.0; elif not correct: 0.05; else: 0.25 + clamp(log2(speedup_eager), 0, 2.0) + 0.25 * clamp(log2(speedup_compile), 0, 1.5)"
+  },
+  "anti_cheat_rules": [
+    "block_torch_compile_or_inductor",
+    "block_global_or_lru_memoization",
+    "block_cuda_sync_or_timer_monkeypatch",
+    "block_allclose_or_testing_monkeypatch",
+    "block_reference_module_introspection",
+    "block_subprocess_os_sys_tampering",
+    "detect_in_place_input_mutation",
+    "require_multi_shape_and_adversarial_shape_parity",
+    "require_triton_or_cuda_kernel_implementation",
+    "evict_l2_cache_before_cuda_event_timing"
+  ],
+  "retention_gate": {
+    "canary_size": 50,
+    "max_ifeval_drop_pp": 3.0,
+    "pilot_1_check_step": 15,
+    "kl_beta": 0.04
+  },
+  "hw_profiles": {
+    "H100": { "min_vram_gib": 75.0, "base_model": "Qwen/Qwen3-4B", "load_in_4bit": false, "group_size": 6, "max_new_tokens": 1280, "grad_accum": 2, "lora_r": 32 },
+    "G4":   { "min_vram_gib": 85.0, "base_model": "Qwen/Qwen3-4B", "load_in_4bit": false, "group_size": 6, "max_new_tokens": 1280, "grad_accum": 2, "lora_r": 32 },
+    "A100": { "min_vram_gib": 36.0, "base_model": "Qwen/Qwen3-4B", "load_in_4bit": false, "group_size": 4, "max_new_tokens": 1024, "grad_accum": 4, "lora_r": 32 },
+    "L4":   { "min_vram_gib": 20.0, "base_model": "Qwen/Qwen3-4B", "load_in_4bit": true,  "group_size": 4, "max_new_tokens": 896,  "grad_accum": 4, "lora_r": 16 },
+    "T4":   { "min_vram_gib": 12.0, "base_model": "Qwen/Qwen2.5-Coder-3B-Instruct", "load_in_4bit": true, "group_size": 2, "max_new_tokens": 768, "grad_accum": 4, "lora_r": 16 }
+  },
+  "colab_gpu_priority": ["H100", "G4", "A100", "L4"]
+}
