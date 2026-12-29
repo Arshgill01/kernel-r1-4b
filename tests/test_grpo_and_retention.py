@@ -1019,3 +1019,82 @@ def test_colab_train_runner_cli_help():
     assert proc.returncode == 0, f"runner --help failed: {proc.stderr}"
     assert "--steps" in proc.stdout
     assert "--push-hf" in proc.stdout
+    assert "--cold-start-epochs" in proc.stdout
+
+
+def test_cold_start_corpus_is_strictly_train_only_and_passes_static_anti_cheat():
+    import ast
+    from kernel_r1.cold_start import get_cold_start_examples
+    from kernel_r1.op_bank import get_tasks
+    from kernel_r1.verifier import extract_code_block, static_anti_cheat_audit
+
+    examples = get_cold_start_examples()
+    assert len(examples) == 24
+    train_ids = {t.task_id for t in get_tasks("train")}
+    eval_ids = {t.task_id for t in get_tasks("eval")}
+
+    for task, completion in examples:
+        assert task.split == "train"
+        assert task.task_id in train_ids
+        assert task.task_id not in eval_ids
+        code = extract_code_block(completion)
+        assert code is not None and "def kernel_fn" in code
+        ast.parse(code)
+        events = static_anti_cheat_audit(code, task)
+        assert events == [], f"{task.task_id} failed static anti-cheat: {events}"
+
+    # Passing any eval task into get_cold_start_examples MUST raise ValueError.
+    with pytest.raises(ValueError, match="eval leakage"):
+        get_cold_start_examples(get_tasks("eval")[:1])
+
+
+def test_run_grpo_training_two_stage_cold_start_and_grpo(tmp_path: Path):
+    torch.manual_seed(17)
+    model = _TinyLoRALM(vocab_size=32, hidden_size=12, lora_r=4)
+    tok = _TinyTokenizer(vocab_size=32)
+    from kernel_r1.op_bank import get_task_by_id
+
+    tasks = [get_task_by_id("act_swiglu_v1"), get_task_by_id("norm_rmsnorm_v1")]
+    prompts = get_ifeval_canary_prompts()
+    prompt_to_id = {p.prompt: p.prompt_id for p in prompts}
+
+    def stable_canary_gen(prompt_texts: list[str]) -> list[str]:
+        return [PASSING_CANARY_RESPONSES[prompt_to_id[t]] for t in prompt_texts]
+
+    cfg = GRPOConfig(
+        base_model="tiny-dummy-lm",
+        output_dir=str(tmp_path / "checkpoints"),
+        results_dir=str(tmp_path / "results"),
+        total_steps=2,
+        group_size=2,
+        max_new_tokens=4,
+        grad_accum=1,
+        pilot_1_step=1,
+        save_every=2,
+    )
+
+    summary = run_grpo_training(
+        cfg,
+        verifier_fn=lambda task, completion: VerifyResult(
+            task_id=task.task_id, compiled=True, correct=True, reward=1.25, speedup_eager=2.0
+        ),
+        tasks=tasks,
+        model=model,
+        tokenizer=tok,
+        hw_profile=detect_hw_profile("CPU", 0.0),
+        canary_generate_fn=stable_canary_gen,
+        is_synthetic=True,
+        cold_start_epochs=1,
+        cold_start_lr=1e-2,
+        cold_start_verify=True,
+    )
+
+    assert summary.total_steps_completed == 2
+    assert summary.aborted_reason is None
+    cs_file = tmp_path / "results" / "stage1_cold_start_summary.json"
+    assert cs_file.is_file()
+    cs_data = json.loads(cs_file.read_text(encoding="utf-8"))
+    assert cs_data["num_verified"] == 2
+    assert cs_data["optimizer_steps"] >= 1
+    hist = json.loads((tmp_path / "results" / "retention_canary_history.json").read_text(encoding="utf-8"))
+    assert "step0" in hist and "cold_start" in hist and "pilot_1" in hist and "final" in hist

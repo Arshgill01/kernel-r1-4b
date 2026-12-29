@@ -138,6 +138,8 @@ def build_arg_parser(default_hf_repo: str = "BrightyBrainiac/Kernel-R1-4B") -> a
     parser.add_argument("--pilot-1-step", type=int, default=15)
     parser.add_argument("--save-every", type=int, default=15)
     parser.add_argument("--verifier-timeout", type=float, default=45.0)
+    parser.add_argument("--cold-start-epochs", type=int, default=0, help="Stage-1 train-only Cold-Start SFT epochs before GRPO.")
+    parser.add_argument("--cold-start-lr", type=float, default=1e-4, help="Stage-1 Cold-Start SFT learning rate.")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--eval", action="store_true", help="Run held-out eval after training.")
     parser.add_argument("--eval-samples", type=int, default=4, help="Samples per op in eval.")
@@ -428,7 +430,12 @@ def main(argv: Optional[list[str]] = None) -> int:
         flush=True,
     )
 
-    summary = run_grpo_training(config, hw_profile=profile)
+    summary = run_grpo_training(
+        config,
+        hw_profile=profile,
+        cold_start_epochs=args.cold_start_epochs,
+        cold_start_lr=args.cold_start_lr,
+    )
     print("[kr1-runner] GRPOTrainSummary:", flush=True)
     print(summary.model_dump_json(indent=2), flush=True)
 

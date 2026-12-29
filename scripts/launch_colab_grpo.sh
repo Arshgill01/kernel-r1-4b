@@ -110,7 +110,7 @@ TMP_DIR=""
 sync_live_results() {
   mkdir -p "$REPO_ROOT/results"
   local f
-  for f in grpo_train.jsonl reward_hack_attempts.jsonl retention_canary.json retention_canary_history.json grpo_train_summary.json eval_comparison.json kernel_r1_report.html; do
+  for f in grpo_train.jsonl reward_hack_attempts.jsonl retention_canary.json retention_canary_history.json stage1_cold_start_summary.json grpo_train_summary.json eval_comparison.json kernel_r1_report.html; do
     colab_cmd download -s "$SESSION" \
       "/content/kernel-r1-4b/results/$f" \
       "$REPO_ROOT/results/$f" >/dev/null 2>&1 || true

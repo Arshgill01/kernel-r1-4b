@@ -543,6 +543,9 @@ def run_grpo_training(
     hw_profile: Optional[HardwareProfile] = None,
     canary_generate_fn: Optional[Callable[[list[str]], list[str]]] = None,
     is_synthetic: bool = False,
+    cold_start_epochs: int = 0,
+    cold_start_lr: float = 1e-4,
+    cold_start_verify: bool = True,
 ) -> GRPOTrainSummary:
     """Execute live GPU-verification GRPO training with Pilot-1 IFEval retention gating."""
     import torch
@@ -630,6 +633,40 @@ def run_grpo_training(
         f"({step0_retention.pass_rate_pct:.1f}%)",
         flush=True,
     )
+
+    # Optional Stage-1 Cold-Start SFT strictly on verified split=="train" ops (DeepSeek-R1 recipe).
+    if cold_start_epochs > 0:
+        from kernel_r1.cold_start import run_cold_start_sft
+
+        cs_summary = run_cold_start_sft(
+            model,
+            tokenizer,
+            train_tasks=train_tasks,
+            results_dir=results_dir,
+            prompt_builder=prompt_builder,
+            verifier_fn=verifier_fn,
+            epochs=cold_start_epochs,
+            learning_rate=cold_start_lr,
+            grad_accum=4,
+            seed=config.seed,
+            verify_before_sft=cold_start_verify,
+            verifier_timeout_s=config.verifier_timeout_s,
+        )
+        cs_retention = evaluate_retention_canary(
+            canary_gen,
+            label="cold_start",
+            baseline_pass_rate=step0_retention.pass_rate_pct,
+            max_drop_pp=max_drop_pp,
+        )
+        retention_history["cold_start"] = cs_retention.model_dump()
+        _write_retention_artifacts(results_dir, cs_retention, retention_history)
+        print(
+            f"[grpo] retention cold_start (verified={cs_summary['num_verified']}/{cs_summary['num_candidates']}): "
+            f"{cs_retention.passed_prompts}/{cs_retention.total_prompts} "
+            f"({cs_retention.pass_rate_pct:.1f}%, delta={cs_retention.delta_pp:+.2f} pp, "
+            f"gate={'PASS' if cs_retention.gate_passed else 'FAIL'})",
+            flush=True,
+        )
 
     # Epoch 1 runs easy-to-hard curriculum across kernel families so GRPO gets dense
     # compile/correct/speedup reward variance early; Epoch 2+ shuffles across all train ops.

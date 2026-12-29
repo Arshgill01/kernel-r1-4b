@@ -50,7 +50,7 @@
   "hw_profiles": {
     "H100": { "min_vram_gib": 75.0, "base_model": "Qwen/Qwen3-4B-Instruct-2507", "load_in_4bit": false, "group_size": 8, "max_new_tokens": 1536, "grad_accum": 2, "lora_r": 32 },
     "G4":   { "min_vram_gib": 85.0, "base_model": "Qwen/Qwen3-4B-Instruct-2507", "load_in_4bit": false, "group_size": 8, "max_new_tokens": 1536, "grad_accum": 2, "lora_r": 32 },
-    "A100": { "min_vram_gib": 36.0, "base_model": "Qwen/Qwen3-4B-Instruct-2507", "load_in_4bit": false, "group_size": 4, "max_new_tokens": 1024, "grad_accum": 4, "lora_r": 32 },
+    "A100": { "min_vram_gib": 36.0, "base_model": "Qwen/Qwen3-4B-Instruct-2507", "load_in_4bit": false, "group_size": 4, "max_new_tokens": 1536, "grad_accum": 2, "lora_r": 32 },
     "L4":   { "min_vram_gib": 20.0, "base_model": "Qwen/Qwen3-4B-Instruct-2507", "load_in_4bit": true,  "group_size": 4, "max_new_tokens": 896,  "grad_accum": 4, "lora_r": 16 },
     "T4":   { "min_vram_gib": 12.0, "base_model": "Qwen/Qwen2.5-Coder-3B-Instruct", "load_in_4bit": true, "group_size": 2, "max_new_tokens": 768, "grad_accum": 4, "lora_r": 16 }
   },
