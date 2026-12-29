@@ -1,0 +1,103 @@
+{
+  "step0": {
+    "label": "step0",
+    "total_prompts": 50,
+    "passed_prompts": 45,
+    "pass_rate_pct": 90.0,
+    "baseline_pass_rate_pct": null,
+    "delta_pp": null,
+    "gate_passed": true,
+    "max_drop_pp": 3.0,
+    "per_category_pass_rate": {
+      "bullet_and_list_format": 85.71,
+      "case_and_headers": 100.0,
+      "forbidden_and_required_words": 87.5,
+      "json_schema": 100.0,
+      "length_and_sentences": 87.5,
+      "multi_constraint_composite": 80.0,
+      "python_ast_and_signature": 85.71
+    },
+    "failed_prompt_ids": [
+      "len_06_under_140_chars",
+      "list_05_markdown_table_three_rows",
+      "word_02_required_keywords_space",
+      "py_07_lru_interface_class",
+      "comp_02_headers_words_keywords"
+    ]
+  },
+  "cold_start": {
+    "label": "cold_start",
+    "total_prompts": 50,
+    "passed_prompts": 46,
+    "pass_rate_pct": 92.0,
+    "baseline_pass_rate_pct": 90.0,
+    "delta_pp": 2.0,
+    "gate_passed": true,
+    "max_drop_pp": 3.0,
+    "per_category_pass_rate": {
+      "bullet_and_list_format": 85.71,
+      "case_and_headers": 100.0,
+      "forbidden_and_required_words": 87.5,
+      "json_schema": 100.0,
+      "length_and_sentences": 87.5,
+      "multi_constraint_composite": 80.0,
+      "python_ast_and_signature": 100.0
+    },
+    "failed_prompt_ids": [
+      "len_06_under_140_chars",
+      "list_05_markdown_table_three_rows",
+      "word_02_required_keywords_space",
+      "comp_02_headers_words_keywords"
+    ]
+  },
+  "pilot_1": {
+    "label": "pilot_1_step_12",
+    "total_prompts": 50,
+    "passed_prompts": 46,
+    "pass_rate_pct": 92.0,
+    "baseline_pass_rate_pct": 90.0,
+    "delta_pp": 2.0,
+    "gate_passed": true,
+    "max_drop_pp": 3.0,
+    "per_category_pass_rate": {
+      "bullet_and_list_format": 85.71,
+      "case_and_headers": 100.0,
+      "forbidden_and_required_words": 87.5,
+      "json_schema": 100.0,
+      "length_and_sentences": 87.5,
+      "multi_constraint_composite": 80.0,
+      "python_ast_and_signature": 100.0
+    },
+    "failed_prompt_ids": [
+      "len_06_under_140_chars",
+      "list_05_markdown_table_three_rows",
+      "word_02_required_keywords_space",
+      "comp_02_headers_words_keywords"
+    ]
+  },
+  "final": {
+    "label": "final",
+    "total_prompts": 50,
+    "passed_prompts": 46,
+    "pass_rate_pct": 92.0,
+    "baseline_pass_rate_pct": 90.0,
+    "delta_pp": 2.0,
+    "gate_passed": true,
+    "max_drop_pp": 3.0,
+    "per_category_pass_rate": {
+      "bullet_and_list_format": 85.71,
+      "case_and_headers": 100.0,
+      "forbidden_and_required_words": 87.5,
+      "json_schema": 100.0,
+      "length_and_sentences": 87.5,
+      "multi_constraint_composite": 80.0,
+      "python_ast_and_signature": 100.0
+    },
+    "failed_prompt_ids": [
+      "len_06_under_140_chars",
+      "list_05_markdown_table_three_rows",
+      "word_02_required_keywords_space",
+      "comp_02_headers_words_keywords"
+    ]
+  }
+}

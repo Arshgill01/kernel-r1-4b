@@ -1,0 +1,75 @@
+{
+  "enabled": true,
+  "epochs": 3,
+  "learning_rate": 0.0001,
+  "num_candidates": 24,
+  "num_verified": 22,
+  "verified_task_ids": [
+    "act_swiglu_v1",
+    "act_geglu_v1",
+    "act_silu_mul_bias_v1",
+    "act_mish_residual_v1",
+    "act_fast_gelu_add_v1",
+    "norm_rmsnorm_v1",
+    "norm_layernorm_v1",
+    "norm_fused_residual_rmsnorm_v1",
+    "red_online_softmax_v1",
+    "red_logsumexp_v1",
+    "attn_rope_1d_v1",
+    "attn_causal_flash_v1",
+    "attn_sliding_window_causal_v1",
+    "attn_alibi_causal_v1",
+    "quant_block32_int4_dequant_v1",
+    "lora_fused_linear_v1",
+    "quant_absmax_int8_rowwise_v1",
+    "mat_matmul_gelu_v1",
+    "mat_bmm_bias_silu_v1",
+    "conv_depthwise_1d_v1",
+    "mat_transpose_scale_add_v1",
+    "mat_outer_product_update_v1"
+  ],
+  "verified_speedups_eager": {
+    "act_swiglu_v1": 6.039,
+    "act_geglu_v1": 6.047,
+    "act_silu_mul_bias_v1": 7.322,
+    "act_mish_residual_v1": 9.197,
+    "act_fast_gelu_add_v1": 7.332,
+    "norm_rmsnorm_v1": 9.652,
+    "norm_layernorm_v1": 5.002,
+    "norm_fused_residual_rmsnorm_v1": 7.748,
+    "red_online_softmax_v1": 4.965,
+    "red_logsumexp_v1": 4.322,
+    "attn_rope_1d_v1": 6.558,
+    "attn_causal_flash_v1": 17.929,
+    "attn_sliding_window_causal_v1": 22.59,
+    "attn_alibi_causal_v1": 23.346,
+    "quant_block32_int4_dequant_v1": 12.607,
+    "lora_fused_linear_v1": 3.06,
+    "quant_absmax_int8_rowwise_v1": 5.356,
+    "mat_matmul_gelu_v1": 4.176,
+    "mat_bmm_bias_silu_v1": 4.303,
+    "conv_depthwise_1d_v1": 2.822,
+    "mat_transpose_scale_add_v1": 4.3,
+    "mat_outer_product_update_v1": 3.475
+  },
+  "failed_tasks": [
+    {
+      "task_id": "attn_gated_linear_recurrence_v1",
+      "error_type": "TimeoutError",
+      "error_message": "Candidate verification exceeded timeout of 45.0s."
+    },
+    {
+      "task_id": "quant_rowwise_fp8_v1",
+      "error_type": "NumericalMismatch",
+      "error_message": "Output #0 mismatch on test shape {'M': 64, 'N': 256}: max_abs_err=4.7469e-01, max_rel_err=1.1111e-01 (atol=0.05, rtol=0.05)."
+    }
+  ],
+  "optimizer_steps": 18,
+  "epoch_losses": [
+    0.43093,
+    0.23255,
+    0.18807
+  ],
+  "final_loss": 0.18807,
+  "wall_s": 626.66
+}

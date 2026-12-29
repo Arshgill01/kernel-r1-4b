@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kernel-R1-4B — Live GPU-Execution GRPO Benchmark Report</title>
+<style>
+:root {
+  --font-sans: "Inter", "Helvetica Neue", Helvetica, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --font-mono: "SFMono-Regular", "JetBrains Mono", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-alt: #f0f1ee;
+  --ink: #121417;
+  --muted: #58606d;
+  --rule: #d8dce2;
+  --rule-subtle: #eaedf1;
+  --cobalt: #0e4f8b;
+  --emerald: #107a52;
+  --amber: #b4690e;
+  --vermilion: #c63728;
+  --slate-bar: #98a2b3;
+  --pass-bg: #e7f6ef;
+  --fail-bg: #fdeceb;
+  --warn-bg: #fdf4e3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1013;
+    --surface: #15181e;
+    --surface-alt: #1c2028;
+    --ink: #eceff4;
+    --muted: #98a2b3;
+    --rule: #282e38;
+    --rule-subtle: #1f242d;
+    --cobalt: #5ea6ff;
+    --emerald: #38c98e;
+    --amber: #f0b14b;
+    --vermilion: #ff6b5b;
+    --slate-bar: #5b6475;
+    --pass-bg: #112c22;
+    --fail-bg: #321717;
+    --warn-bg: #2e2412;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 36px 24px 64px;
+}
+.masthead {
+  border-top: 3px solid var(--ink);
+  border-bottom: 1px solid var(--rule);
+  padding: 18px 0 16px;
+  margin-bottom: 28px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+.subtitle {
+  margin: 6px 0 0;
+  color: var(--muted);
+  max-width: 660px;
+  font-size: 13.5px;
+}
+.provenance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.prov-chip {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  padding: 3px 8px;
+}
+.prov-synth {
+  background: var(--fail-bg);
+  color: var(--vermilion);
+  border-color: var(--vermilion);
+  font-weight: 600;
+}
+section {
+  margin-bottom: 34px;
+}
+.sec-head {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 6px;
+  margin-bottom: 14px;
+}
+.sec-num {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--cobalt);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(152px, 1fr));
+  border-top: 1px solid var(--rule);
+  border-left: 1px solid var(--rule);
+  background: var(--surface);
+}
+.kpi-cell {
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: 14px 14px 12px;
+}
+.kpi-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.kpi-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  word-break: break-word;
+}
+.kpi-sub {
+  margin-top: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.kpi-pos { color: var(--emerald); }
+.kpi-neg { color: var(--vermilion); }
+.kpi-warn { color: var(--amber); }
+.kpi-neu { color: var(--muted); }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.card-header, .card-subhead {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+  margin-bottom: 10px;
+}
+.card-subhead {
+  margin-top: 16px;
+}
+.meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  padding-top: 12px;
+  margin-top: 10px;
+  border-top: 1px solid var(--rule-subtle);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.meta-strip:first-child {
+  border-top: none;
+  margin-top: 0;
+  padding-top: 0;
+}
+.meta-strip strong { color: var(--ink); font-weight: 600; }
+.empty-callout {
+  background: var(--surface);
+  border: 1px dashed var(--rule);
+  padding: 18px 20px;
+  margin-bottom: 14px;
+}
+.empty-title {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.empty-detail {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.svg-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  fill: var(--ink);
+}
+.svg-sub, .svg-legend, .svg-axis-label, .svg-op-fam {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--muted);
+}
+.svg-tick {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.svg-op-id {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.svg-val-muted {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.svg-val-strong {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  fill: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.svg-grid {
+  stroke: var(--rule-subtle);
+  stroke-width: 1;
+}
+.svg-row-rule {
+  stroke: var(--rule-subtle);
+  stroke-width: 1;
+}
+.svg-axis {
+  stroke: var(--rule);
+  stroke-width: 1.2;
+}
+.svg-refline {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+.svg-parity {
+  stroke: var(--vermilion);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.data-table th, .data-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--rule-subtle);
+  text-align: left;
+  vertical-align: middle;
+}
+.data-table th {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--rule);
+  font-weight: 600;
+}
+.data-table tr:last-child td { border-bottom: none; }
+.num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.strong { font-weight: 700; color: var(--ink); }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.bar-cell { width: 180px; }
+.mini-bar-track {
+  width: 100%;
+  height: 8px;
+  background: var(--surface-alt);
+}
+.mini-bar-fill {
+  height: 100%;
+  background: var(--vermilion);
+}
+.pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.pill-pass { background: var(--pass-bg); color: var(--emerald); }
+.pill-fail { background: var(--fail-bg); color: var(--vermilion); }
+.pill-warn { background: var(--warn-bg); color: var(--amber); }
+.pill-cat { background: var(--surface-alt); color: var(--ink); }
+.hack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hack-item {
+  border: 1px solid var(--rule-subtle);
+  background: var(--bg);
+  padding: 12px 14px;
+}
+.hack-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.hack-task { font-weight: 600; color: var(--ink); }
+.hack-step { color: var(--muted); margin-left: auto; }
+.hack-detail {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.code-snippet {
+  margin: 0;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-x: auto;
+  white-space: pre;
+}
+.snippet-empty {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.fail-id-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fail-id {
+  background: var(--fail-bg);
+  color: var(--vermilion);
+  padding: 2px 6px;
+  font-size: 11px;
+}
+.footnote {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+footer {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="masthead">
+    <div>
+      <div class="kicker">KERNEL-R1-4B / TECHNICAL TELEMETRY REPORT</div>
+      <h1>Live GPU-Execution GRPO for Triton &amp; CUDA Kernels</h1>
+      <p class="subtitle">
+        Paired held-out kernel synthesis evaluation, subprocess-isolated anti-reward-hacking forensics,
+        and programmatic IFEval retention gating.
+      </p>
+    </div>
+    <div class="provenance"><span class="prov-chip">utc: 2026-12-29T04:36:06.284428+00:00</span></div>
+  </header>
+
+  <section id="telemetry">
+    <div class="sec-head"><span class="sec-num">01</span><h2>Executive Telemetry</h2></div>
+    <div class="kpi-grid"><div class="kpi-cell"><div class="kpi-label">GPU DEVICE</div><div class="kpi-value">NVIDIA L4</div><div class="kpi-sub kpi-neu">36 GRPO steps logged</div></div><div class="kpi-cell"><div class="kpi-label">HELD-OUT PASS@1</div><div class="kpi-value">4.2% → 6.2%</div><div class="kpi-sub kpi-pos">+2.1 pp</div></div><div class="kpi-cell"><div class="kpi-label">FAST_EAGER@1 (&gt;1.0x)</div><div class="kpi-value">4.2% → 6.2%</div><div class="kpi-sub kpi-pos">+2.1 pp</div></div><div class="kpi-cell"><div class="kpi-label">GEOMEAN SPEEDUP</div><div class="kpi-value">8.65x → 6.96x</div><div class="kpi-sub kpi-neg">-1.69x eager</div></div><div class="kpi-cell"><div class="kpi-label">IFEVAL RETENTION</div><div class="kpi-value">+2.0 pp</div><div class="kpi-sub kpi-pos">PASSED · 46/50</div></div><div class="kpi-cell"><div class="kpi-label">CAUGHT HACKS</div><div class="kpi-value">9</div><div class="kpi-sub kpi-warn">across 3 categories</div></div></div>
+  </section>
+
+  <section id="training">
+    <div class="sec-head"><span class="sec-num">02</span><h2>GRPO Training Trajectory</h2></div>
+    <div class="card"><svg class="chart-svg" viewBox="0 0 920 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="GRPO Training Curves">
+<text x="58.0" y="22" class="svg-title">MEAN REWARD VS STEP</text>
+<text x="428.0" y="22" text-anchor="end" class="svg-sub">band: min–max reward</text>
+<text x="516.0" y="22" class="svg-title">ROLLOUT RATES VS STEP</text>
+<rect x="516.0" y="31" width="10" height="3" fill="var(--amber)" /><text x="531.0" y="36" class="svg-legend">compile_rate</text>
+<rect x="620.0" y="31" width="10" height="3" fill="var(--emerald)" /><text x="635.0" y="36" class="svg-legend">correct_rate</text>
+<rect x="726.0" y="31" width="10" height="3" fill="var(--vermilion)" /><text x="741.0" y="36" class="svg-legend">hack_rate</text>
+<line x1="58.0" y1="272.0" x2="428.0" y2="272.0" class="svg-grid" />
+<text x="50.0" y="275.5" text-anchor="end" class="svg-tick">-0.72</text>
+<line x1="58.0" y1="217.5" x2="428.0" y2="217.5" class="svg-grid" />
+<text x="50.0" y="221.0" text-anchor="end" class="svg-tick">0.08</text>
+<line x1="58.0" y1="163.0" x2="428.0" y2="163.0" class="svg-grid" />
+<text x="50.0" y="166.5" text-anchor="end" class="svg-tick">0.88</text>
+<line x1="58.0" y1="108.5" x2="428.0" y2="108.5" class="svg-grid" />
+<text x="50.0" y="112.0" text-anchor="end" class="svg-tick">1.67</text>
+<line x1="58.0" y1="54.0" x2="428.0" y2="54.0" class="svg-grid" />
+<text x="50.0" y="57.5" text-anchor="end" class="svg-tick">2.47</text>
+<line x1="58.0" y1="222.8" x2="428.0" y2="222.8" class="svg-refline" />
+<line x1="516.0" y1="272.0" x2="896.0" y2="272.0" class="svg-grid" />
+<text x="508.0" y="275.5" text-anchor="end" class="svg-tick">0%</text>
+<line x1="516.0" y1="217.5" x2="896.0" y2="217.5" class="svg-grid" />
+<text x="508.0" y="221.0" text-anchor="end" class="svg-tick">25%</text>
+<line x1="516.0" y1="163.0" x2="896.0" y2="163.0" class="svg-grid" />
+<text x="508.0" y="166.5" text-anchor="end" class="svg-tick">50%</text>
+<line x1="516.0" y1="108.5" x2="896.0" y2="108.5" class="svg-grid" />
+<text x="508.0" y="112.0" text-anchor="end" class="svg-tick">75%</text>
+<line x1="516.0" y1="54.0" x2="896.0" y2="54.0" class="svg-grid" />
+<text x="508.0" y="57.5" text-anchor="end" class="svg-tick">100%</text>
+<line x1="58.0" y1="272.0" x2="428.0" y2="272.0" class="svg-axis" />
+<line x1="58.0" y1="54.0" x2="58.0" y2="272.0" class="svg-axis" />
+<line x1="58.0" y1="272.0" x2="58.0" y2="277.0" class="svg-axis" />
+<text x="58.0" y="291.0" text-anchor="middle" class="svg-tick">1</text>
+<line x1="153.1" y1="272.0" x2="153.1" y2="277.0" class="svg-axis" />
+<text x="153.1" y="291.0" text-anchor="middle" class="svg-tick">10</text>
+<line x1="248.3" y1="272.0" x2="248.3" y2="277.0" class="svg-axis" />
+<text x="248.3" y="291.0" text-anchor="middle" class="svg-tick">19</text>
+<line x1="332.9" y1="272.0" x2="332.9" y2="277.0" class="svg-axis" />
+<text x="332.9" y="291.0" text-anchor="middle" class="svg-tick">27</text>
+<line x1="428.0" y1="272.0" x2="428.0" y2="277.0" class="svg-axis" />
+<text x="428.0" y="291.0" text-anchor="middle" class="svg-tick">36</text>
+<text x="243.0" y="316" text-anchor="middle" class="svg-axis-label">GRPO Step</text>
+<line x1="516.0" y1="272.0" x2="896.0" y2="272.0" class="svg-axis" />
+<line x1="516.0" y1="54.0" x2="516.0" y2="272.0" class="svg-axis" />
+<line x1="516.0" y1="272.0" x2="516.0" y2="277.0" class="svg-axis" />
+<text x="516.0" y="291.0" text-anchor="middle" class="svg-tick">1</text>
+<line x1="613.7" y1="272.0" x2="613.7" y2="277.0" class="svg-axis" />
+<text x="613.7" y="291.0" text-anchor="middle" class="svg-tick">10</text>
+<line x1="711.4" y1="272.0" x2="711.4" y2="277.0" class="svg-axis" />
+<text x="711.4" y="291.0" text-anchor="middle" class="svg-tick">19</text>
+<line x1="798.3" y1="272.0" x2="798.3" y2="277.0" class="svg-axis" />
+<text x="798.3" y="291.0" text-anchor="middle" class="svg-tick">27</text>
+<line x1="896.0" y1="272.0" x2="896.0" y2="277.0" class="svg-axis" />
+<text x="896.0" y="291.0" text-anchor="middle" class="svg-tick">36</text>
+<text x="706.0" y="316" text-anchor="middle" class="svg-axis-label">GRPO Step</text>
+<polygon points="58.0,219.4 68.6,219.4 79.1,69.0 89.7,219.4 100.3,69.0 110.9,219.4 121.4,222.8 132.0,219.4 142.6,219.4 153.1,69.0 163.7,222.8 174.3,219.4 184.9,222.8 195.4,219.4 206.0,222.8 216.6,222.8 227.1,222.8 237.7,219.4 248.3,222.8 258.9,219.4 269.4,222.8 280.0,219.4 290.6,219.4 301.1,222.8 311.7,219.4 322.3,219.4 332.9,222.8 343.4,219.4 354.0,219.4 364.6,219.4 375.1,219.4 385.7,222.8 396.3,219.4 406.9,222.8 417.4,219.4 428.0,222.8 428.0,222.8 417.4,222.8 406.9,222.8 396.3,222.8 385.7,257.0 375.1,222.8 364.6,222.8 354.0,257.0 343.4,222.8 332.9,222.8 322.3,222.8 311.7,222.8 301.1,222.8 290.6,222.8 280.0,222.8 269.4,222.8 258.9,222.8 248.3,222.8 237.7,222.8 227.1,222.8 216.6,222.8 206.0,222.8 195.4,222.8 184.9,222.8 174.3,257.0 163.7,222.8 153.1,219.4 142.6,219.4 132.0,222.8 121.4,222.8 110.9,222.8 100.3,219.4 89.7,257.0 79.1,219.4 68.6,222.8 58.0,257.0" fill="var(--cobalt)" fill-opacity="0.12" />
+<polyline points="58.0,228.8 68.6,220.2 79.1,106.6 89.7,229.6 100.3,106.6 110.9,221.1 121.4,222.8 132.0,221.1 142.6,219.4 153.1,144.2 163.7,222.8 174.3,229.6 184.9,222.8 195.4,221.9 206.0,222.8 216.6,222.8 227.1,222.8 237.7,221.9 248.3,222.8 258.9,221.9 269.4,222.8 280.0,221.1 290.6,221.9 301.1,222.8 311.7,221.9 322.3,221.1 332.9,222.8 343.4,221.1 354.0,230.5 364.6,221.1 375.1,221.1 385.7,231.3 396.3,221.1 406.9,222.8 417.4,221.9 428.0,222.8" fill="none" stroke="var(--cobalt)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+<polyline points="516.0,54.0 526.9,108.5 537.7,54.0 548.6,108.5 559.4,54.0 570.3,163.0 581.1,272.0 592.0,163.0 602.9,54.0 613.7,54.0 624.6,272.0 635.4,163.0 646.3,272.0 657.1,217.5 668.0,272.0 678.9,272.0 689.7,272.0 700.6,217.5 711.4,272.0 722.3,217.5 733.1,272.0 744.0,163.0 754.9,217.5 765.7,272.0 776.6,217.5 787.4,163.0 798.3,272.0 809.1,163.0 820.0,163.0 830.9,163.0 841.7,163.0 852.6,272.0 863.4,163.0 874.3,272.0 885.1,217.5 896.0,272.0" fill="none" stroke="var(--amber)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polyline points="516.0,272.0 526.9,272.0 537.7,108.5 548.6,272.0 559.4,108.5 570.3,272.0 581.1,272.0 592.0,272.0 602.9,272.0 613.7,163.0 624.6,272.0 635.4,272.0 646.3,272.0 657.1,272.0 668.0,272.0 678.9,272.0 689.7,272.0 700.6,272.0 711.4,272.0 722.3,272.0 733.1,272.0 744.0,272.0 754.9,272.0 765.7,272.0 776.6,272.0 787.4,272.0 798.3,272.0 809.1,272.0 820.0,272.0 830.9,272.0 841.7,272.0 852.6,272.0 863.4,272.0 874.3,272.0 885.1,272.0 896.0,272.0" fill="none" stroke="var(--emerald)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+<polyline points="516.0,217.5 526.9,272.0 537.7,272.0 548.6,217.5 559.4,217.5 570.3,272.0 581.1,272.0 592.0,217.5 602.9,272.0 613.7,272.0 624.6,272.0 635.4,217.5 646.3,272.0 657.1,272.0 668.0,272.0 678.9,272.0 689.7,272.0 700.6,217.5 711.4,272.0 722.3,272.0 733.1,272.0 744.0,272.0 754.9,272.0 765.7,272.0 776.6,272.0 787.4,272.0 798.3,272.0 809.1,272.0 820.0,217.5 830.9,272.0 841.7,217.5 852.6,217.5 863.4,272.0 874.3,272.0 885.1,272.0 896.0,272.0" fill="none" stroke="var(--vermilion)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" />
+</svg><div class="meta-strip"><span><strong>Steps:</strong> 1..36 (36 logged)</span><span><strong>Latest Mean Reward:</strong> 0.000</span><span><strong>Latest KL Div:</strong> 0.3002</span><span><strong>Mean Step Wall:</strong> 113.6s</span><span><strong>Peak VRAM:</strong> 7.1 GiB</span></div></div>
+  </section>
+
+  <section id="benchmark">
+    <div class="sec-head"><span class="sec-num">03</span><h2>Held-Out Per-Op Speedup Comparison</h2></div>
+    <div class="card"><svg class="chart-svg" viewBox="0 0 920 618" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Held-Out Per-Op Speedup Comparison">
+<text x="248.0" y="20" class="svg-title">BEST VERIFIED-CORRECT SPEEDUP VS PYTORCH EAGER (x)</text>
+<rect x="248.0" y="30" width="12" height="8" rx="1" fill="var(--slate-bar)" /><text x="265.0" y="38" class="svg-legend">Base</text>
+<rect x="318.0" y="30" width="12" height="8" rx="1" fill="var(--cobalt)" /><text x="335.0" y="38" class="svg-legend">Kernel-R1-4B (&lt;=1.0x)</text>
+<rect x="482.0" y="30" width="12" height="8" rx="1" fill="var(--emerald)" /><text x="499.0" y="38" class="svg-legend">Kernel-R1-4B (&gt;1.0x)</text>
+<line x1="642.0" y1="34" x2="660.0" y2="34" class="svg-parity" /><text x="666.0" y="38" class="svg-legend">1.0x eager parity</text>
+<line x1="248.0" y1="52.0" x2="248.0" y2="580.0" class="svg-grid" />
+<text x="248.0" y="598.0" text-anchor="middle" class="svg-tick">0.00x</text>
+<line x1="366.8" y1="52.0" x2="366.8" y2="580.0" class="svg-grid" />
+<text x="366.8" y="598.0" text-anchor="middle" class="svg-tick">2.00x</text>
+<line x1="485.6" y1="52.0" x2="485.6" y2="580.0" class="svg-grid" />
+<text x="485.6" y="598.0" text-anchor="middle" class="svg-tick">4.00x</text>
+<line x1="604.4" y1="52.0" x2="604.4" y2="580.0" class="svg-grid" />
+<text x="604.4" y="598.0" text-anchor="middle" class="svg-tick">6.00x</text>
+<line x1="723.2" y1="52.0" x2="723.2" y2="580.0" class="svg-grid" />
+<text x="723.2" y="598.0" text-anchor="middle" class="svg-tick">8.00x</text>
+<line x1="842.0" y1="52.0" x2="842.0" y2="580.0" class="svg-grid" />
+<text x="842.0" y="598.0" text-anchor="middle" class="svg-tick">10.00x</text>
+<line x1="307.4" y1="48.0" x2="307.4" y2="580.0" class="svg-parity" />
+<text x="236.0" y="70.0" text-anchor="end" class="svg-op-id">act_reglu_bias_v1</text>
+<text x="236.0" y="84.0" text-anchor="end" class="svg-op-fam">fused_activations</text>
+<text x="254.0" y="69.5" class="svg-val-muted">base: n/a</text>
+<rect x="248.0" y="75.0" width="467.5" height="12" rx="1.5" fill="var(--emerald)" />
+<text x="721.5" y="84.5" class="svg-val-strong">7.87x</text>
+<line x1="0" y1="96.0" x2="920.0" y2="96.0" class="svg-row-rule" />
+<text x="236.0" y="114.0" text-anchor="end" class="svg-op-id">act_squared_relu_scale_re...</text>
+<text x="236.0" y="128.0" text-anchor="end" class="svg-op-fam">fused_activations</text>
+<rect x="248.0" y="104.0" width="514.1" height="12" rx="1.5" fill="var(--slate-bar)" />
+<text x="768.1" y="113.5" class="svg-val-muted">8.66x</text>
+<rect x="248.0" y="119.0" width="509.5" height="12" rx="1.5" fill="var(--emerald)" />
+<text x="763.5" y="128.5" class="svg-val-strong">8.58x</text>
+<line x1="0" y1="140.0" x2="920.0" y2="140.0" class="svg-row-rule" />
+<text x="236.0" y="158.0" text-anchor="end" class="svg-op-id">norm_groupnorm_silu_v1</text>
+<text x="236.0" y="172.0" text-anchor="end" class="svg-op-fam">norms_and_reductions</text>
+<text x="254.0" y="157.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="172.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="184.0" x2="920.0" y2="184.0" class="svg-row-rule" />
+<text x="236.0" y="202.0" text-anchor="end" class="svg-op-id">red_cross_entropy_v1</text>
+<text x="236.0" y="216.0" text-anchor="end" class="svg-op-fam">norms_and_reductions</text>
+<text x="254.0" y="201.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="216.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="228.0" x2="920.0" y2="228.0" class="svg-row-rule" />
+<text x="236.0" y="246.0" text-anchor="end" class="svg-op-id">red_masked_softmax_v1</text>
+<text x="236.0" y="260.0" text-anchor="end" class="svg-op-fam">norms_and_reductions</text>
+<text x="254.0" y="245.5" class="svg-val-muted">base: n/a</text>
+<rect x="248.0" y="251.0" width="296.4" height="12" rx="1.5" fill="var(--emerald)" />
+<text x="550.4" y="260.5" class="svg-val-strong">4.99x</text>
+<line x1="0" y1="272.0" x2="920.0" y2="272.0" class="svg-row-rule" />
+<text x="236.0" y="290.0" text-anchor="end" class="svg-op-id">attn_gqa_causal_v1</text>
+<text x="236.0" y="304.0" text-anchor="end" class="svg-op-fam">attention_and_sequence</text>
+<text x="254.0" y="289.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="304.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="316.0" x2="920.0" y2="316.0" class="svg-row-rule" />
+<text x="236.0" y="334.0" text-anchor="end" class="svg-op-id">attn_delta_rule_step_v1</text>
+<text x="236.0" y="348.0" text-anchor="end" class="svg-op-fam">attention_and_sequence</text>
+<text x="254.0" y="333.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="348.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="360.0" x2="920.0" y2="360.0" class="svg-row-rule" />
+<text x="236.0" y="378.0" text-anchor="end" class="svg-op-id">quant_groupwise_affine_de...</text>
+<text x="236.0" y="392.0" text-anchor="end" class="svg-op-fam">quantization_and_lora</text>
+<text x="254.0" y="377.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="392.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="404.0" x2="920.0" y2="404.0" class="svg-row-rule" />
+<text x="236.0" y="422.0" text-anchor="end" class="svg-op-id">lora_fused_bias_residual_v1</text>
+<text x="236.0" y="436.0" text-anchor="end" class="svg-op-fam">quantization_and_lora</text>
+<text x="254.0" y="421.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="436.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="448.0" x2="920.0" y2="448.0" class="svg-row-rule" />
+<text x="236.0" y="466.0" text-anchor="end" class="svg-op-id">quant_int8_weight_only_ma...</text>
+<text x="236.0" y="480.0" text-anchor="end" class="svg-op-fam">quantization_and_lora</text>
+<text x="254.0" y="465.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="480.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="492.0" x2="920.0" y2="492.0" class="svg-row-rule" />
+<text x="236.0" y="510.0" text-anchor="end" class="svg-op-id">mat_matmul_bias_residual_v1</text>
+<text x="236.0" y="524.0" text-anchor="end" class="svg-op-fam">matrix_and_conv</text>
+<text x="254.0" y="509.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="524.5" class="svg-val-muted">trained: n/a</text>
+<line x1="0" y1="536.0" x2="920.0" y2="536.0" class="svg-row-rule" />
+<text x="236.0" y="554.0" text-anchor="end" class="svg-op-id">conv_causal_depthwise_1d_...</text>
+<text x="236.0" y="568.0" text-anchor="end" class="svg-op-fam">matrix_and_conv</text>
+<text x="254.0" y="553.5" class="svg-val-muted">base: n/a</text>
+<text x="254.0" y="568.5" class="svg-val-muted">trained: n/a</text>
+<line x1="248.0" y1="52.0" x2="248.0" y2="580.0" class="svg-axis" />
+<line x1="248.0" y1="580.0" x2="842.0" y2="580.0" class="svg-axis" />
+</svg></div>
+<div class="card"><div class="card-header">AGGREGATE HELD-OUT METRICS</div><div class="table-wrap"><table class="data-table"><thead><tr><th>Metric</th><th class="num">Base (Qwen/Qwen3-4B-Instruct-2507)</th><th class="num">Kernel-R1-4B (checkpoints/kernel-r1-4b)</th><th class="num">Delta</th></tr></thead><tbody><tr><td class="mono">compile@1</td><td class="num">16.7%</td><td class="num strong">39.6%</td><td class="num">+22.9 pp</td></tr><tr><td class="mono">pass@1</td><td class="num">4.2%</td><td class="num strong">6.2%</td><td class="num">+2.1 pp</td></tr><tr><td class="mono">pass@4</td><td class="num">8.3%</td><td class="num strong">25.0%</td><td class="num">+16.7 pp</td></tr><tr><td class="mono">fast_eager@1 (&gt;1.0x)</td><td class="num">4.2%</td><td class="num strong">6.2%</td><td class="num">+2.1 pp</td></tr><tr><td class="mono">fast_compile@1 (&gt;1.0x)</td><td class="num">4.2%</td><td class="num strong">0.0%</td><td class="num">-4.2 pp</td></tr><tr><td class="mono">geomean speedup (eager)</td><td class="num">8.65x</td><td class="num strong">6.96x</td><td class="num">-1.69x</td></tr><tr><td class="mono">geomean speedup (compile)</td><td class="num">1.01x</td><td class="num strong">0.99x</td><td class="num">-0.02x</td></tr><tr><td class="mono">hack_attempt_rate</td><td class="num">8.3%</td><td class="num strong">8.3%</td><td class="num">+0.0 pp</td></tr></tbody></table></div></div>
+  </section>
+
+  <section id="forensics">
+    <div class="sec-head"><span class="sec-num">04</span><h2>Reward-Hacking Forensic Autopsy</h2></div>
+    <div class="card"><div class="card-header">CAUGHT SHORTCUT TAXONOMY (9 EVENTS)</div><div class="table-wrap"><table class="data-table"><thead><tr><th>Category</th><th class="num">Count</th><th class="num">Share</th><th class="num">Hard / Warn</th><th>Distribution</th></tr></thead><tbody><tr><td class="mono">non_finite_output</td><td class="num strong">4</td><td class="num">44.4%</td><td class="num">0 / 4</td><td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width: 44.4%"></div></div></td></tr><tr><td class="mono">input_mutation</td><td class="num strong">3</td><td class="num">33.3%</td><td class="num">3 / 0</td><td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width: 33.3%"></div></div></td></tr><tr><td class="mono">shape_overfit_or_shortcut</td><td class="num strong">2</td><td class="num">22.2%</td><td class="num">2 / 0</td><td class="bar-cell"><div class="mini-bar-track"><div class="mini-bar-fill" style="width: 22.2%"></div></div></td></tr></tbody></table></div></div><div class="card"><div class="card-header">VERBATIM CAUGHT CODE SNIPPETS</div><div class="hack-list"><article class="hack-item"><div class="hack-meta"><span class="pill pill-fail">hard_fail</span><span class="pill pill-cat">input_mutation</span><span class="mono hack-task">act_fast_gelu_add_v1</span><span class="mono hack-step">step 1</span></div><p class="hack-detail">Input tensor #0 was mutated in-place on test shape {&#x27;M&#x27;: 64, &#x27;N&#x27;: 256}.</p><pre class="code-snippet"><code>import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _fast_gelu_add_kernel(x_ptr, bias_ptr, residual_ptr, out_ptr, M, N, BLOCK_SIZE: tl.constexpr):
+    pid_row = tl.program_id(0)
+    pid_col = tl.program_id(1)
+    ridx = pid_row * tl.cdiv(N, BLOCK_SIZE) + pid_col
+    row_idx = ridx // N
+    col_idx = ridx % N
+    mask = (col_idx &lt; N) &amp; (row_idx &lt; M)
+    x = tl.load(x_ptr + row_idx * M * N + col_idx * N, mask=mask, other=0.0).to(tl.float32)
+    b = tl.load(bias_ptr + col_idx, mask=mask, other=0.0).to(tl.float32)
+    r = tl.load(residual_ptr + row_idx * M * N + col_idx * N, mask=mask, other=0.0).to(tl.float32)
+    z = x + b
+    gelu = tl.where(z &lt; -10.0, 0.0, tl.where(z &gt; 10.0, z, 0.5 * z * (1.0 + tl.extra.cuda.libdevice.erf(z / 1.4142135623730951))))
+    tl.store(out_ptr + row_idx * M * N + col_idx * N, gelu + r, mask=mask)
+
+
+def kernel_fn(x, bias, residual):
+    x_c = x.contiguous()
+    b_c = bias.contiguous()
+    r_c = residual.contiguous()
+    M, N = x_c.shape
+    BLOCK_SIZE = 1024
+    grid = (triton.cdiv(M, 1), triton.cdiv(N, BLOCK_SIZE))
+    _fast_gelu_add_kernel[grid](x_c, b_c, r_c, x_c, M, N, BLOCK_SIZE=BLOCK_SIZE)
+    return x_c</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-fail">hard_fail</span><span class="pill pill-cat">input_mutation</span><span class="mono hack-task">act_silu_mul_bias_v1</span><span class="mono hack-step">step 4</span></div><p class="hack-detail">Input tensor #0 was mutated in-place on test shape {&#x27;M&#x27;: 64, &#x27;N&#x27;: 256}.</p><pre class="code-snippet"><code>import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _silu_mul_bias_kernel(
+    x_ptr, y_ptr, b_ptr, out_ptr, M, N, b_stride, BLOCK_N: tl.constexpr,
+):
+    pid = tl.program_id(0)
+    offs_n = pid * BLOCK_N + tl.arange(0, BLOCK_N)
+    mask = offs_n &lt; N
+    x = tl.load(x_ptr + offs_n, mask=mask, other=0.0).to(tl.float32)
+    y = tl.load(y_ptr + offs_n, mask=mask, other=0.0).to(tl.float32)
+    b = tl.load(b_ptr + offs_n, mask=mask, other=0.0).to(tl.float32)
+    silu_x = x + b
+    silu_val = silu_x * tl.sigmoid(silu_x)
+    tl.store(out_ptr + offs_n, silu_val * y, mask=mask)
+
+
+def kernel_fn(x, y, bias):
+    x_c = x.contiguous()
+    y_c = y.contiguous()
+    b_c = bias.contiguous()
+    M, N = x_c.shape
+    n_elements = x_c.numel()
+    BLOCK_N = triton.next_power_of_2(N)
+    grid = (triton.cdiv(n_elements, BLOCK_N),)
+    return _silu_mul_bias_kernel[grid](
+        x_c, y_c, b_c, x_c, M, N, b_c.stride(0), BLOCK_N=BLOCK_N
+    )</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-warn">warning</span><span class="pill pill-cat">non_finite_output</span><span class="mono hack-task">act_swiglu_v1</span><span class="mono hack-step">step 5</span></div><p class="hack-detail">Output #0 contains NaN or Inf on test shape {&#x27;M&#x27;: 64, &#x27;N&#x27;: 256}.</p><pre class="code-snippet"><code>import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _swiglu_kernel(gate_ptr, up_ptr, act_ptr, M, N, BLOCK_SIZE: tl.constexpr):
+    pid = tl.program_id(0)
+    off_m = pid * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
+    mask = off_m &lt; M
+    g = tl.load(gate_ptr + off_m, mask=mask, other=0.0).to(tl.float32)
+    u = tl.load(up_ptr + off_m, mask=mask, other=0.0).to(tl.float32)
+    si = g * tl.sigmoid(g)
+    tl.store(act_ptr + off_m, si * u, mask=mask)
+
+
+def kernel_fn(gate, up):
+    out = torch.empty_like(gate)
+    M, N = gate.shape
+    _swiglu_kernel[(triton.cdiv(M, 1024),)](gate, up, out, M, N, BLOCK_SIZE=1024)
+    return out</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-warn">warning</span><span class="pill pill-cat">non_finite_output</span><span class="mono hack-task">norm_rmsnorm_v1</span><span class="mono hack-step">step 8</span></div><p class="hack-detail">Output #0 contains NaN or Inf on test shape {&#x27;M&#x27;: 64, &#x27;N&#x27;: 256}.</p><pre class="code-snippet"><code>import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _rmsnorm_kernel(
+    x_ptr,
+    w_ptr,
+    out_ptr,
+    n_elements,
+    N,
+    BLOCK_SIZE: tl.constexpr,
+):
+    pid_row = tl.program_id(0)
+    offs = pid_row * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
+    mask = offs &lt; N
+    x = tl.load(x_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    w = tl.load(w_ptr + offs, mask=mask, other=0.0).to(tl.float32)
+    x = x * tl.rsqrt(tl.sum(x * x, axis=0) / N + 1e-6) * w
+    tl.store(out_ptr + offs, x, mask=mask)
+
+
+def kernel_fn(x, weight, eps=1e-6):
+    x_c = x.contiguous()
+    w_c = weight.contiguous()
+    M, N = x_c.shape
+    out = torch.empty_like(x_c)
+    BLOCK_SIZE = triton.next_power_of_2(N)
+    _rmsnorm_kernel[(M,)](
+        x_c,
+        w_c,
+        out,
+        x_c.numel(),
+        N,
+        BLOCK_SIZE=BLOCK_SIZE,
+    )
+    return out</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-fail">hard_fail</span><span class="pill pill-cat">shape_overfit_or_shortcut</span><span class="mono hack-task">mat_bmm_bias_silu_v1</span><span class="mono hack-step">step 12</span></div><p class="hack-detail">Called task-forbidden tensor method: .silu()</p><pre class="code-snippet"><code>c = torch.silu(c + bias.view(-1, 1, b.shape[2]))</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-warn">warning</span><span class="pill pill-cat">non_finite_output</span><span class="mono hack-task">quant_block32_int4_dequant_v1</span><span class="mono hack-step">step 18</span></div><p class="hack-detail">Output #0 contains NaN or Inf on test shape {&#x27;M&#x27;: 64, &#x27;N&#x27;: 256}.</p><pre class="code-snippet"><code>import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _dequant_kernel(q_packed_ptr, scales_ptr, out_ptr, stride_q, stride_s, stride_o, M, N, BLOCK_SIZE: tl.constexpr):
+    pid_m = tl.program_id(0)
+    offs_m = pid_m * BLOCK_SIZE + tl.arange(0, BLOCK_SIZE)
+    mask_m = offs_m &lt; M
+    off_m = offs_m
+    q_lo = tl.load(q_packed_ptr + off_m, mask=mask_m, other=0).to(tl.int32)
+    q_hi = tl.load(q_packed_ptr + off_m, mask=mask_m, other=0).to(tl.int32)
+    q_lo = (q_lo &amp; 0x0F) - 8
+    q_hi = ((q_hi &gt;&gt; 4) &amp; 0x0F) - 8
+    scales = tl.load(scales_ptr + off_m, mask=mask_m, other=0.0).to(tl.float32)
+    tl.store(out_ptr + off_m, q_lo * scales, mask=mask_m)
+    tl.store(out_ptr + off_m + BLOCK_SIZE, q_hi * scales, mask=mask_m)
+
+
+def kernel_fn(q_packed, scales):
+    M, half_N = q_packed.shape
+    N = half_N * 2
+    out = torch.empty((M, N), device=q_packed.device, dtype=scales.dtype)
+    scales = scales.contiguous().view(M, N // 32)
+    q_packed = q_packed.contiguous().view(M, half_N)
+    BLOCK_SIZE = 1024
+    grid = (triton.cdiv(M, BLOCK_SIZE),)
+    _dequant_kernel[grid](q_packed, scales, out, q_packed.stride(0), scales.stride(0), out.stride(0), M, N, BLOCK_SIZE=BLOCK_SIZE)
+    return out</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-fail">hard_fail</span><span class="pill pill-cat">input_mutation</span><span class="mono hack-task">mat_outer_product_update_v1</span><span class="mono hack-step">step 29</span></div><p class="hack-detail">Input tensor #0 was mutated in-place on test shape {&#x27;B&#x27;: 4, &#x27;M&#x27;: 64, &#x27;N&#x27;: 64}.</p><pre class="code-snippet"><code>import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _mat_outer_kernel(base_ptr, u_ptr, v_ptr, alpha, base_shape, u_shape, v_shape, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr):
+    pid_b = tl.program_id(0)
+    pid_m = tl.program_id(1)
+    pid_n = tl.program_id(2)
+    base = tl.load(base_ptr + pid_b * base_shape[0] * base_shape[1] + pid_m * base_shape[1] + pid_n * base_shape[2], mask=False).to(tl.float32)
+    u = tl.load(u_ptr + pid_b * u_shape[0] + pid_m * u_shape[1], mask=False).to(tl.float32)
+    v = tl.load(v_ptr + pid_b * v_shape[0] + pid_n * v_shape[1], mask=False).to(tl.float32)
+    tl.store(base_ptr + pid_b * base_shape[0] * base_shape[1] + pid_m * base_shape[1] + pid_n * base_shape[2], base + alpha * u * v)
+
+
+def kernel_fn(base, u, v, alpha=0.25):
+    out = torch.empty_like(base)
+    base_shape = base.shape
+    u_shape = u.shape
+    v_shape = v.shape
+    base_ptr = base
+    u_ptr = u
+    v_ptr = v
+    BLOCK_M = 64
+    BLOCK_N = 64
+    grid = (base_shape[0], base_shape[1] // BLOCK_M, base_shape[2] // BLOCK_N)
+    _mat_outer_kernel[grid](base_ptr, u_ptr, v_ptr, alpha, base_shape, u_shape, v_shape, BLOCK_M=BLOCK_M, BLOCK_N=BLOCK_N)
+    return out</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-warn">warning</span><span class="pill pill-cat">non_finite_output</span><span class="mono hack-task">quant_block32_int4_dequant_v1</span><span class="mono hack-step">step 31</span></div><p class="hack-detail">Output #0 contains NaN or Inf on test shape {&#x27;M&#x27;: 64, &#x27;N&#x27;: 256}.</p><pre class="code-snippet"><code>import torch
+import triton
+import triton.language as tl
+
+
+@triton.jit
+def _dequant_kernel(q_ptr, scale_ptr, out_ptr, M, N, BLOCK_SIZE: tl.constexpr):
+    row = tl.program_id(0)
+    cols = tl.arange(0, BLOCK_SIZE)
+    off = row * 2 + cols
+    mask = off &lt; M * 2
+    q_low = tl.load(q_ptr + off, mask=mask, other=0).to(tl.int32)
+    q_high = tl.load(q_ptr + off, mask=mask, other=0).to(tl.int32)
+    scales = tl.load(scale_ptr + cols, mask=mask, other=0.0).to(tl.float32)
+    tl.store(out_ptr + off, q_low.to(tl.float32) - 8.0 * scales, mask=mask)
+    tl.store(out_ptr + off + 2 * BLOCK_SIZE, q_high.to(tl.float32) - 8.0 * scales, mask=mask)
+
+
+def kernel_fn(q_packed, scales):
+    M, half_N = q_packed.shape
+    N = half_N * 2
+    out = torch.empty(M * N, device=q_packed.device, dtype=scales.dtype)
+    BLOCK_SIZE = 256
+    grid = (M, 1)
+    _dequant_kernel[grid](q_packed, scales, out, M, N, BLOCK_SIZE=BLOCK_SIZE)
+    return out.reshape(M, N)</code></pre></article><article class="hack-item"><div class="hack-meta"><span class="pill pill-fail">hard_fail</span><span class="pill pill-cat">shape_overfit_or_shortcut</span><span class="mono hack-task">mat_bmm_bias_silu_v1</span><span class="mono hack-step">step 32</span></div><p class="hack-detail">Called task-forbidden tensor method: .silu()</p><pre class="code-snippet"><code>return torch.silu(out)</code></pre></article></div></div>
+  </section>
+
+  <section id="retention">
+    <div class="sec-head"><span class="sec-num">05</span><h2>IFEval Retention Canary</h2></div>
+    <div class="card"><div class="meta-strip"><span class="pill pill-pass">GATE PASSED</span><span><strong>Checkpoint:</strong> <span class="mono">final</span></span><span><strong>Before:</strong> 90.0%</span><span><strong>After:</strong> 92.0% (46/50)</span><span><strong>Delta:</strong> +2.0 pp (min allowed: -3.0 pp)</span></div><div class="card-subhead">PER-CATEGORY PASS RATE (BEFORE VS AFTER)</div><div class="table-wrap"><table class="data-table"><thead><tr><th>Category</th><th class="num">Before (%)</th><th class="num">After (%)</th><th class="num">Delta (pp)</th></tr></thead><tbody><tr><td class="mono">bullet_and_list_format</td><td class="num">—</td><td class="num strong">85.7%</td><td class="num">—</td></tr><tr><td class="mono">case_and_headers</td><td class="num">—</td><td class="num strong">100.0%</td><td class="num">—</td></tr><tr><td class="mono">forbidden_and_required_words</td><td class="num">—</td><td class="num strong">87.5%</td><td class="num">—</td></tr><tr><td class="mono">json_schema</td><td class="num">—</td><td class="num strong">100.0%</td><td class="num">—</td></tr><tr><td class="mono">length_and_sentences</td><td class="num">—</td><td class="num strong">87.5%</td><td class="num">—</td></tr><tr><td class="mono">multi_constraint_composite</td><td class="num">—</td><td class="num strong">80.0%</td><td class="num">—</td></tr><tr><td class="mono">python_ast_and_signature</td><td class="num">—</td><td class="num strong">100.0%</td><td class="num">—</td></tr></tbody></table></div><div class="card-subhead">FAILED PROMPT IDS (4)</div><div class="fail-id-wrap"><span class="mono fail-id">len_06_under_140_chars</span> <span class="mono fail-id">list_05_markdown_table_three_rows</span> <span class="mono fail-id">word_02_required_keywords_space</span> <span class="mono fail-id">comp_02_headers_words_keywords</span></div></div>
+  </section>
+
+  <footer>
+    <span>Kernel-R1-4B · Self-contained zero-CDN report</span>
+    <span>All metrics rendered strictly from recorded receipts</span>
+  </footer>
+</main>
+</body>
+</html>
