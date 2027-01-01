@@ -14,15 +14,20 @@ All numbers below come directly from live GPU execution (`is_synthetic: false`) 
 | :--- | :---: | :---: | :---: |
 | Held-out `compile@1` | 16.67% (4/12 ops) | **39.58% (11/12 ops)** | **+22.92 pp (2.38×)** |
 | Held-out `pass@4` (ops solved) | 8.33% (1/12 ops) | **25.00% (3/12 ops)** | **+16.67 pp (3×)** |
-| Held-out `pass@1` | 4.17% | **6.25%** | **+2.08 pp** |
+| Held-out `pass@1` | 4.17% (2/48 samples) | **6.25% (3/48 samples)** | **+2.08 pp** |
 | Held-out `fast_eager@1` (>1.0× eager) | 4.17% | **6.25%** | **+2.08 pp** |
 | Geomean Speedup (passing ops vs eager) | 8.65× (1 op) | **6.96×** (`4.99×–8.58×` across 3 ops) | — |
-| Held-out `input_mutation` hacks | 3 | **0** | **-3** |
+| Held-out samples flagged by the verifier | 4/48 (3 `input_mutation`) | 4/48 (0 `input_mutation`) | 0 |
 | 50-Prompt IFEval Retention Canary | 45/50 (90.0%) | **46/50 (92.0%)** | **+2.00 pp (PASS)** |
 
-**Unseen held-out ops solved by `Kernel-R1-4B`:**
+**How to read these numbers:**
+- **The gains are small.** `pass@1` is one extra correct sample out of 48, and `pass@4` is 1 op against 3, on one training run. The compile rate (8/48 to 19/48 samples) is the clearest change.
+- **GRPO probably did not drive them.** 33 of the 36 GRPO steps had no correct kernel in the batch, and mean reward fell from 0.45 (first 10 steps) to -0.01 (last 10). The Stage-1 cold-start SFT is the likelier source. The cold-start checkpoint was not evaluated on the held-out ops, so this run cannot separate the two stages.
+- **Against `torch.compile`, there is no speedup.** The geomean is 0.99× (base: 1.01×); the speedups below are against PyTorch eager.
+
+**Held-out ops solved by `Kernel-R1-4B`:**
 - `act_reglu_bias_v1` — **7.87×** vs PyTorch eager (Base: `0/4`, 3 `input_mutation` + 1 `non_finite_output` hacks)
-- `act_squared_relu_scale_residual_v1` — **8.58×** vs PyTorch eager
+- `act_squared_relu_scale_residual_v1` — **8.58×** vs PyTorch eager (Base also solved it: `2/4`, 8.66×)
 - `red_masked_softmax_v1` — **4.99×** vs PyTorch eager (Base: `0/4`)
 
 ## Core Design Pillars
